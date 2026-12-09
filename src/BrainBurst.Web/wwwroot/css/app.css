@@ -12,6 +12,10 @@
     --easy: #3ddc84;
     --moderate: #4da3ff;
     --hard: #ff4d6d;
+    --cse: #2ee6d6;
+    --let: #b18cff;
+    --engineering: #ff9f43;
+    --entrance: #ff6ec7;
     --pixel: "Press Start 2P", ui-monospace, monospace;
     --mono: "Space Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
@@ -53,6 +57,11 @@ body::after {
 .theme-easy { --level: var(--easy); }
 .theme-moderate { --level: var(--moderate); }
 .theme-hard { --level: var(--hard); }
+.theme-cse { --level: var(--cse); }
+.theme-let { --level: var(--let); }
+.theme-engineering { --level: var(--engineering); }
+.theme-entrance { --level: var(--entrance); }
+.theme-review { --level: var(--let); }
 
 /* ---------- Header ---------- */
 
@@ -260,9 +269,65 @@ label {
         box-shadow: 0 2px 0 var(--card);
     }
 
-.level-easy { --card: var(--easy); }
-.level-moderate { --card: var(--moderate); }
-.level-hard { --card: var(--hard); }
+.card-easy { --card: var(--easy); }
+.card-moderate { --card: var(--moderate); }
+.card-hard { --card: var(--hard); }
+.card-cse { --card: var(--cse); }
+.card-let { --card: var(--let); }
+.card-engineering { --card: var(--engineering); }
+.card-entrance { --card: var(--entrance); }
+
+.section-title {
+    font-family: var(--pixel);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 26px 0 12px;
+}
+
+.tracks {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+/* Review Mode entry on the main menu */
+.review-card {
+    --card: var(--let);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 20px 18px;
+    margin-bottom: 22px;
+    color: var(--text);
+    background:
+        linear-gradient(135deg, rgba(46, 230, 214, 0.12), rgba(177, 140, 255, 0.12) 50%, rgba(255, 110, 199, 0.12)),
+        #0b0d1c;
+    border: 2px solid var(--card);
+    border-radius: 6px;
+    box-shadow: 0 5px 0 var(--card);
+    cursor: pointer;
+    font: inherit;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+    .review-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 0 var(--card);
+    }
+
+    .review-card:active {
+        transform: translateY(3px);
+        box-shadow: 0 2px 0 var(--card);
+    }
+
+.review-text {
+    color: var(--text);
+}
 
 .level-name {
     font-family: var(--pixel);
@@ -412,6 +477,31 @@ label {
     margin-top: 24px;
 }
 
+    .actions.centered {
+        justify-content: center;
+    }
+
+/* Worked solution shown after answering in Review Mode */
+.solution {
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: #0b0d1c;
+    border: 2px dashed var(--panel-edge);
+    border-radius: 5px;
+}
+
+    .solution p {
+        margin: 0;
+    }
+
+.solution-title {
+    font-family: var(--pixel);
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--level);
+    margin-bottom: 8px !important;
+}
+
 /* ---------- Summary and goodbye ---------- */
 
 .summary, .goodbye {
@@ -455,7 +545,7 @@ label {
 /* ---------- Small screens ---------- */
 
 @media (max-width: 620px) {
-    .levels {
+    .levels, .tracks {
         grid-template-columns: 1fr;
     }
 

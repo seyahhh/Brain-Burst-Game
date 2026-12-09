@@ -32,21 +32,25 @@ internal static class Program
             Console.WriteLine("*   1. Easy Level       *");
             Console.WriteLine("*   2. Moderate Level   *");
             Console.WriteLine("*   3. Hard Level       *");
-            Console.WriteLine("*   4. Exit             *");
+            Console.WriteLine("*   4. Review Mode      *");
+            Console.WriteLine("*   5. Exit             *");
             Console.WriteLine("* * * * * * * * * * * * *");
 
             switch (GetChoice())
             {
                 case 1:
-                    PlayLevel(game, Level.Easy, ConsoleColor.Green);
+                    PlaySet(game, QuestionBank.Classic(Level.Easy));
                     break;
                 case 2:
-                    PlayLevel(game, Level.Moderate, ConsoleColor.Blue);
+                    PlaySet(game, QuestionBank.Classic(Level.Moderate));
                     break;
                 case 3:
-                    PlayLevel(game, Level.Hard, ConsoleColor.Red);
+                    PlaySet(game, QuestionBank.Classic(Level.Hard));
                     break;
                 case 4:
+                    ReviewMenu(game);
+                    break;
+                case 5:
                     Exit(game.TotalScore);
                     return;
                 default:
@@ -67,17 +71,58 @@ internal static class Program
         return choice;
     }
 
-    private static void PlayLevel(GameSession game, Level level, ConsoleColor color)
+    private static void ReviewMenu(GameSession game)
+    {
+        IReadOnlyList<QuizSet> tracks = ReviewBank.Tracks;
+        Console.BackgroundColor = ConsoleColor.Black;
+        SafeClear();
+        Console.ForegroundColor = ConsoleColor.Magenta;
+
+        Console.WriteLine("* * * * * * REVIEW MODE * * * * * *");
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            Console.WriteLine($"   {i + 1}. {tracks[i].Title}");
+        }
+
+        Console.WriteLine($"   {tracks.Count + 1}. Back to menu");
+        Console.WriteLine("* * * * * * * * * * * * * * * * * *");
+
+        int choice = GetChoice();
+        if (choice >= 1 && choice <= tracks.Count)
+        {
+            PlaySet(game, tracks[choice - 1]);
+        }
+        else
+        {
+            Console.ResetColor();
+            Console.BackgroundColor = ConsoleColor.White;
+            Console.ForegroundColor = ConsoleColor.Black;
+            SafeClear();
+        }
+    }
+
+    private static ConsoleColor ColorFor(QuizSet set) => set.Id switch
+    {
+        "easy" => ConsoleColor.Green,
+        "moderate" => ConsoleColor.Blue,
+        "hard" => ConsoleColor.Red,
+        "cse" => ConsoleColor.Cyan,
+        "let" => ConsoleColor.Magenta,
+        "engineering" => ConsoleColor.DarkYellow,
+        _ => ConsoleColor.Yellow
+    };
+
+    private static void PlaySet(GameSession game, QuizSet set)
     {
         Console.BackgroundColor = ConsoleColor.Black;
         SafeClear();
-        Console.ForegroundColor = color;
+        Console.ForegroundColor = ColorFor(set);
 
-        game.StartLevel(level);
+        game.Start(set);
         do
         {
             Question question = game.CurrentQuestion;
-            Console.WriteLine($"\n✮ Question {game.QuestionIndex + 1}: {level} Level: {QuestionBank.Instructions(level)}");
+            Console.WriteLine($"\n✮ Question {game.QuestionIndex + 1}: {set.Instructions}");
             Console.WriteLine(question.Prompt);
             for (int i = 0; i < question.Choices.Count; i++)
             {
@@ -108,13 +153,18 @@ internal static class Program
             while (result.Outcome == AnswerOutcome.Invalid);
 
             Console.WriteLine(result.Message + "\n");
+            if (question.Explanation is not null)
+            {
+                Console.WriteLine($"Solution: {question.Explanation}\n");
+            }
+
             Console.WriteLine("Press Enter to continue...");
             Console.ReadLine();
             SafeClear();
         }
         while (game.NextQuestion());
 
-        Console.WriteLine($"Level complete! You scored {game.LevelScore} out of {QuestionBank.For(level).Count}.");
+        Console.WriteLine($"{set.Title} complete! You scored {game.LevelScore} out of {set.Questions.Count}.");
     }
 
     private static void Exit(int finalScore)

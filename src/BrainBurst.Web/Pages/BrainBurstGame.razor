@@ -23,34 +23,64 @@
                            maxlength="24" autocomplete="off" placeholder="Your name" />
                     <button type="submit" class="btn btn-primary">Play</button>
                 </form>
-                <p class="note">Three levels of math questions. For word problems, you may type the answer with or without its unit or currency symbol.</p>
+                <p class="note">Play the classic three-level math game, or practise for the Civil Service Exam, LET, engineering boards and college entrance exams in Review Mode.</p>
             </section>
             break;
 
         case Screen.Menu:
             <section class="panel">
                 <h2 class="greeting">Hi @(Game.PlayerName)!</h2>
-                <p class="subtitle">Choose an option:</p>
+
+                <h3 class="section-title">Classic Game</h3>
                 <div class="levels">
-                    @foreach (Level level in Enum.GetValues<Level>())
+                    @foreach (QuizSet set in QuestionBank.ClassicLevels)
                     {
-                        Level chosen = level;
-                        <button class="level-card level-@(chosen.ToString().ToLowerInvariant())" @onclick="() => StartLevel(chosen)">
-                            <span class="level-name">@chosen</span>
-                            <span class="level-type">@LevelDescription(chosen)</span>
-                            <span class="level-count">@QuestionBank.For(chosen).Count questions</span>
+                        QuizSet chosen = set;
+                        <button class="level-card card-@chosen.Id" @onclick="() => StartSet(chosen, Screen.Menu)">
+                            <span class="level-name">@chosen.Title</span>
+                            <span class="level-type">@chosen.Subtitle</span>
+                            <span class="level-count">@chosen.Questions.Count questions</span>
                         </button>
                     }
                 </div>
+
+                <h3 class="section-title">Review Mode</h3>
+                <button class="review-card" @onclick="OpenReview">
+                    <span class="level-name">Exam Review</span>
+                    <span class="review-text">Practice sets with worked solutions for the Civil Service Exam, LET Math Major, Engineering Board Math and College Entrance Exams.</span>
+                    <span class="level-count">@ReviewBank.Tracks.Count tracks · @ReviewBank.Tracks.Sum(t => t.Questions.Count) questions</span>
+                </button>
+
                 <button class="btn btn-ghost" @onclick="ExitGame">Exit</button>
+            </section>
+            break;
+
+        case Screen.Review:
+            <section class="panel">
+                <p class="blink">REVIEW MODE</p>
+                <h2 class="greeting">Choose an exam to review</h2>
+                <p class="subtitle">Each answer comes with a worked solution. These are original practice questions in the style of each exam.</p>
+                <div class="tracks">
+                    @foreach (QuizSet set in ReviewBank.Tracks)
+                    {
+                        QuizSet chosen = set;
+                        <button class="level-card card-@chosen.Id" @onclick="() => StartSet(chosen, Screen.Review)">
+                            <span class="level-name">@chosen.Title</span>
+                            <span class="level-type">@chosen.Subtitle</span>
+                            <span class="level-count">@chosen.Questions.Count questions</span>
+                        </button>
+                    }
+                </div>
+                <button class="btn btn-ghost" @onclick="BackToMenu">Back to menu</button>
             </section>
             break;
 
         case Screen.Playing:
             Question question = Game.CurrentQuestion;
+            QuizSet current = Game.CurrentSet!;
             <section class="panel quiz">
                 <div class="status-bar">
-                    <span>@Game.CurrentLevel LEVEL</span>
+                    <span>@current.Title</span>
                     <span>QUESTION @(Game.QuestionIndex + 1) / @Game.QuestionCount</span>
                     <span>POINTS @Game.LevelScore</span>
                 </div>
@@ -58,7 +88,7 @@
                     <div class="progress-fill" style="width: @(ProgressPercent)%"></div>
                 </div>
 
-                <p class="instructions">@QuestionBank.Instructions(question.Level)</p>
+                <p class="instructions">@current.Instructions</p>
                 <h2 class="prompt">✮ @question.Prompt</h2>
 
                 @if (question.Type == QuestionType.MultipleChoice)
@@ -94,34 +124,46 @@
                     <p class="feedback @feedbackClass" role="status">@message</p>
                 }
 
+                @if (Game.IsAwaitingNext && question.Explanation is not null)
+                {
+                    <div class="solution">
+                        <p class="solution-title">Solution</p>
+                        <p>@question.Explanation</p>
+                    </div>
+                }
+
                 <div class="actions">
                     @if (Game.IsAwaitingNext)
                     {
                         <button @ref="nextButton" class="btn btn-primary" @onclick="Next">
-                            @(Game.IsLastQuestion ? "Finish level" : "Next question")
+                            @(Game.IsLastQuestion ? "Finish" : "Next question")
                         </button>
                     }
-                    <button class="btn btn-ghost" @onclick="QuitLevel">Back to menu</button>
+                    <button class="btn btn-ghost" @onclick="QuitLevel">@(returnScreen == Screen.Review ? "Back to exams" : "Back to menu")</button>
                 </div>
             </section>
             break;
 
         case Screen.LevelDone:
             <section class="panel summary">
-                <p class="blink">@(summary.Finished ? "LEVEL COMPLETE!" : "LEVEL ENDED")</p>
+                <p class="blink">@(summary.Finished ? "COMPLETE!" : "ROUND ENDED")</p>
                 <h2 class="big-score">@summary.Score / @summary.Answered</h2>
                 <p class="subtitle">
                     @if (summary.Finished)
                     {
-                        <text>You answered all @summary.Answered @summary.Level questions.</text>
+                        <text>You answered all @summary.Answered @summary.Title questions.</text>
                     }
                     else
                     {
-                        <text>You answered @summary.Answered of @summary.Total @summary.Level questions. Your points still count.</text>
+                        <text>You answered @summary.Answered of @summary.Total @summary.Title questions. Your points still count.</text>
                     }
                 </p>
                 <p class="subtitle">Total score: @Game.TotalScore</p>
-                <button @ref="nextButton" class="btn btn-primary" @onclick="BackToMenu">Back to menu</button>
+                <div class="actions centered">
+                    <button @ref="nextButton" class="btn btn-primary" @onclick="ReturnFromSummary">
+                        @(returnScreen == Screen.Review ? "Back to exams" : "Back to menu")
+                    </button>
+                </div>
             </section>
             break;
 
@@ -145,20 +187,21 @@
 </main>
 
 @code {
-    private enum Screen { Welcome, Menu, Playing, LevelDone, Exit }
+    private enum Screen { Welcome, Menu, Review, Playing, LevelDone, Exit }
 
     private enum FocusTarget { None, Name, Answer, Next }
 
-    private sealed record LevelSummary(Level Level, int Score, int Answered, int Total, bool Finished);
+    private sealed record RoundSummary(string Title, int Score, int Answered, int Total, bool Finished);
 
     private Screen screen = Screen.Welcome;
+    private Screen returnScreen = Screen.Menu;
     private GameSession? game;
     private string nameText = string.Empty;
     private string answerText = string.Empty;
     private string? message;
     private string? pickedAnswer;
     private string feedbackClass = string.Empty;
-    private LevelSummary summary = new(Level.Easy, 0, 0, 0, false);
+    private RoundSummary summary = new(string.Empty, 0, 0, 0, false);
     private FocusTarget focusAfterRender = FocusTarget.Name;
 
     private ElementReference nameInput;
@@ -170,18 +213,10 @@
     private int ProgressPercent =>
         Game.QuestionCount == 0 ? 0 : (Game.QuestionIndex + (Game.IsAwaitingNext ? 1 : 0)) * 100 / Game.QuestionCount;
 
-    // Each level keeps the colour it had in the console version: green, blue, red.
-    private string ThemeClass => screen == Screen.Playing && Game.CurrentLevel is Level level
-        ? $"theme-{level.ToString().ToLowerInvariant()}"
-        : string.Empty;
-
-    private static string LevelDescription(Level level) => level switch
-    {
-        Level.Easy => "Multiple choice",
-        Level.Moderate => "Identification",
-        Level.Hard => "Word problems",
-        _ => string.Empty
-    };
+    // Each set has its own colour. The classic levels keep the console colours: green, blue, red.
+    private string ThemeClass => screen == Screen.Playing && Game.CurrentSet is QuizSet set
+        ? $"theme-{set.Id}"
+        : screen == Screen.Review ? "theme-review" : string.Empty;
 
     private void StartGame()
     {
@@ -189,9 +224,12 @@
         screen = Screen.Menu;
     }
 
-    private void StartLevel(Level level)
+    private void OpenReview() => screen = Screen.Review;
+
+    private void StartSet(QuizSet set, Screen comeBackTo)
     {
-        Game.StartLevel(level);
+        Game.Start(set);
+        returnScreen = comeBackTo;
         ResetQuestionState();
         screen = Screen.Playing;
     }
@@ -214,7 +252,7 @@
 
     private void Next()
     {
-        Level level = Game.CurrentLevel!.Value;
+        string title = Game.CurrentSet!.Title;
         int answered = Game.QuestionIndex + 1;
         int total = Game.QuestionCount;
 
@@ -224,26 +262,28 @@
         }
         else
         {
-            ShowSummary(level, answered, total, finished: true);
+            ShowSummary(title, answered, total, finished: true);
         }
     }
 
     private void QuitLevel()
     {
-        Level level = Game.CurrentLevel!.Value;
+        string title = Game.CurrentSet!.Title;
         int answered = Game.QuestionIndex + (Game.IsAwaitingNext ? 1 : 0);
         int total = Game.QuestionCount;
 
         Game.QuitLevel();
-        ShowSummary(level, answered, total, finished: false);
+        ShowSummary(title, answered, total, finished: false);
     }
 
-    private void ShowSummary(Level level, int answered, int total, bool finished)
+    private void ShowSummary(string title, int answered, int total, bool finished)
     {
-        summary = new LevelSummary(level, Game.LevelScore, answered, total, finished);
+        summary = new RoundSummary(title, Game.LevelScore, answered, total, finished);
         screen = Screen.LevelDone;
         focusAfterRender = FocusTarget.Next;
     }
+
+    private void ReturnFromSummary() => screen = returnScreen;
 
     private void BackToMenu() => screen = Screen.Menu;
 
@@ -263,6 +303,7 @@
     {
         answerText = string.Empty;
         message = null;
+        pickedAnswer = null;
         feedbackClass = string.Empty;
         focusAfterRender = Game.CurrentQuestion.Type == QuestionType.MultipleChoice ? FocusTarget.None : FocusTarget.Answer;
     }

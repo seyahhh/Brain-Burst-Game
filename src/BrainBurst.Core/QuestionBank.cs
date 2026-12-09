@@ -1,26 +1,25 @@
+using static BrainBurst.Core.QuestionFactory;
+
 namespace BrainBurst.Core;
 
 /// <summary>
-/// All Brain Burst questions, grouped by level.
+/// Questions for the classic game, grouped by level.
 /// </summary>
 public static class QuestionBank
 {
-    // Declared first: static fields are initialised top to bottom, and the question lists below use it.
-    private static readonly string[] Letters = ["a", "b", "c", "d"];
+    /// <summary>The classic game's three levels.</summary>
+    public static IReadOnlyList<QuizSet> ClassicLevels =>
+    [
+        Classic(Level.Easy),
+        Classic(Level.Moderate),
+        Classic(Level.Hard)
+    ];
 
-    public static IReadOnlyList<Question> For(Level level) => level switch
+    public static QuizSet Classic(Level level) => level switch
     {
-        Level.Easy => Easy,
-        Level.Moderate => Moderate,
-        Level.Hard => Hard,
-        _ => throw new ArgumentOutOfRangeException(nameof(level))
-    };
-
-    public static string Instructions(Level level) => level switch
-    {
-        Level.Easy => "Multiple Choice. Choose the right letter.",
-        Level.Moderate => "Identification. Input the right answer.",
-        Level.Hard => "Word Problem. Input the right answer.",
+        Level.Easy => new QuizSet("easy", "Easy", "Multiple choice", "Easy Level: Multiple Choice. Choose the right letter.", Easy),
+        Level.Moderate => new QuizSet("moderate", "Moderate", "Identification", "Moderate Level: Identification. Input the right answer.", Moderate),
+        Level.Hard => new QuizSet("hard", "Hard", "Word problems", "Hard Level: Word Problem. Input the right answer.", Hard),
         _ => throw new ArgumentOutOfRangeException(nameof(level))
     };
 
@@ -196,23 +195,4 @@ public static class QuestionBank
         Text("A box contains 3 red balls, 4 green balls, and 5 blue balls. If one ball is drawn at random, what is the probability of getting a green ball?",
             "1/3", "4/12"),
     ];
-
-    private static Question MultipleChoice(string prompt, string[] choices, string correctLetter, string? alsoCorrect = null)
-    {
-        var accepted = new List<string> { correctLetter, choices[Array.IndexOf(Letters, correctLetter)] };
-        if (alsoCorrect is not null)
-        {
-            accepted.Add(alsoCorrect);
-            accepted.Add(choices[Array.IndexOf(Letters, alsoCorrect)]);
-        }
-
-        string display = $"{correctLetter}) {choices[Array.IndexOf(Letters, correctLetter)]}";
-        return new Question(Level.Easy, QuestionType.MultipleChoice, prompt, choices, display, accepted);
-    }
-
-    private static Question Numeric(string prompt, int answer) =>
-        new(Level.Moderate, QuestionType.Numeric, prompt, [], answer.ToString(), [answer.ToString()]);
-
-    private static Question Text(string prompt, string displayAnswer, params string[] alsoAccepted) =>
-        new(Level.Hard, QuestionType.Text, prompt, [], displayAnswer, [displayAnswer, .. alsoAccepted]);
 }
