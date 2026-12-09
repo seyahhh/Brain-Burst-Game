@@ -1,0 +1,311 @@
+<PageTitle>Brain Burst</PageTitle>
+
+<main class="cabinet @ThemeClass">
+    <header class="marquee">
+        <h1 class="logo">BRAIN<span>BURST</span></h1>
+        @if (game is not null && screen != Screen.Welcome)
+        {
+            <div class="hud">
+                <span>PLAYER: @Game.PlayerName</span>
+                <span>SCORE: @Game.TotalScore</span>
+            </div>
+        }
+    </header>
+
+    @switch (screen)
+    {
+        case Screen.Welcome:
+            <section class="panel welcome">
+                <p class="blink">WELCOME TO BRAIN BURST!</p>
+                <form class="name-form" @onsubmit="StartGame" @onsubmit:preventDefault="true">
+                    <label for="player-name">Enter your name</label>
+                    <input id="player-name" @ref="nameInput" @bind="nameText" @bind:event="oninput"
+                           maxlength="24" autocomplete="off" placeholder="Your name" />
+                    <button type="submit" class="btn btn-primary">Play</button>
+                </form>
+                <p class="note">Three levels of math questions. For word problems, you may type the answer with or without its unit or currency symbol.</p>
+            </section>
+            break;
+
+        case Screen.Menu:
+            <section class="panel">
+                <h2 class="greeting">Hi @(Game.PlayerName)!</h2>
+                <p class="subtitle">Choose an option:</p>
+                <div class="levels">
+                    @foreach (Level level in Enum.GetValues<Level>())
+                    {
+                        Level chosen = level;
+                        <button class="level-card level-@(chosen.ToString().ToLowerInvariant())" @onclick="() => StartLevel(chosen)">
+                            <span class="level-name">@chosen</span>
+                            <span class="level-type">@LevelDescription(chosen)</span>
+                            <span class="level-count">@QuestionBank.For(chosen).Count questions</span>
+                        </button>
+                    }
+                </div>
+                <button class="btn btn-ghost" @onclick="ExitGame">Exit</button>
+            </section>
+            break;
+
+        case Screen.Playing:
+            Question question = Game.CurrentQuestion;
+            <section class="panel quiz">
+                <div class="status-bar">
+                    <span>@Game.CurrentLevel LEVEL</span>
+                    <span>QUESTION @(Game.QuestionIndex + 1) / @Game.QuestionCount</span>
+                    <span>POINTS @Game.LevelScore</span>
+                </div>
+                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@ProgressPercent">
+                    <div class="progress-fill" style="width: @(ProgressPercent)%"></div>
+                </div>
+
+                <p class="instructions">@QuestionBank.Instructions(question.Level)</p>
+                <h2 class="prompt">✮ @question.Prompt</h2>
+
+                @if (question.Type == QuestionType.MultipleChoice)
+                {
+                    <div class="choices">
+                        @for (int i = 0; i < question.Choices.Count; i++)
+                        {
+                            string letter = ((char)('a' + i)).ToString();
+                            string choice = question.Choices[i];
+                            <button class="choice @ChoiceClass(question, letter)" disabled="@Game.IsAwaitingNext"
+                                    @onclick="() => Submit(letter)">
+                                <span class="choice-letter">@letter</span>
+                                <span class="choice-text">@choice</span>
+                            </button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <form class="answer-form" @onsubmit="SubmitTyped" @onsubmit:preventDefault="true">
+                        <label for="answer">·:*¨༺ Your Answer ༻¨*:·</label>
+                        <div class="answer-row">
+                            <input id="answer" @ref="answerInput" @bind="answerText" @bind:event="oninput"
+                                   inputmode="@(question.Type == QuestionType.Numeric ? "numeric" : "text")"
+                                   autocomplete="off" disabled="@Game.IsAwaitingNext" />
+                            <button type="submit" class="btn btn-primary" disabled="@Game.IsAwaitingNext">Submit</button>
+                        </div>
+                    </form>
+                }
+
+                @if (message is not null)
+                {
+                    <p class="feedback @feedbackClass" role="status">@message</p>
+                }
+
+                <div class="actions">
+                    @if (Game.IsAwaitingNext)
+                    {
+                        <button @ref="nextButton" class="btn btn-primary" @onclick="Next">
+                            @(Game.IsLastQuestion ? "Finish level" : "Next question")
+                        </button>
+                    }
+                    <button class="btn btn-ghost" @onclick="QuitLevel">Back to menu</button>
+                </div>
+            </section>
+            break;
+
+        case Screen.LevelDone:
+            <section class="panel summary">
+                <p class="blink">@(summary.Finished ? "LEVEL COMPLETE!" : "LEVEL ENDED")</p>
+                <h2 class="big-score">@summary.Score / @summary.Answered</h2>
+                <p class="subtitle">
+                    @if (summary.Finished)
+                    {
+                        <text>You answered all @summary.Answered @summary.Level questions.</text>
+                    }
+                    else
+                    {
+                        <text>You answered @summary.Answered of @summary.Total @summary.Level questions. Your points still count.</text>
+                    }
+                </p>
+                <p class="subtitle">Total score: @Game.TotalScore</p>
+                <button @ref="nextButton" class="btn btn-primary" @onclick="BackToMenu">Back to menu</button>
+            </section>
+            break;
+
+        case Screen.Exit:
+            <section class="panel goodbye">
+                <p class="final">Thank you for playing, @(Game.PlayerName)! Your final score: <strong>@Game.TotalScore</strong></p>
+                <pre class="heart" aria-hidden="true">
+    ***   ***
+  ***** ******
+  *************
+   ***********
+    *********
+      ******
+       ****
+        **</pre>
+                <p class="thanks">Thank You For Playing</p>
+                <button @ref="nextButton" class="btn btn-primary" @onclick="PlayAgain">Play again</button>
+            </section>
+            break;
+    }
+</main>
+
+@code {
+    private enum Screen { Welcome, Menu, Playing, LevelDone, Exit }
+
+    private enum FocusTarget { None, Name, Answer, Next }
+
+    private sealed record LevelSummary(Level Level, int Score, int Answered, int Total, bool Finished);
+
+    private Screen screen = Screen.Welcome;
+    private GameSession? game;
+    private string nameText = string.Empty;
+    private string answerText = string.Empty;
+    private string? message;
+    private string? pickedAnswer;
+    private string feedbackClass = string.Empty;
+    private LevelSummary summary = new(Level.Easy, 0, 0, 0, false);
+    private FocusTarget focusAfterRender = FocusTarget.Name;
+
+    private ElementReference nameInput;
+    private ElementReference answerInput;
+    private ElementReference nextButton;
+
+    private GameSession Game => game ?? throw new InvalidOperationException("The game has not started yet.");
+
+    private int ProgressPercent =>
+        Game.QuestionCount == 0 ? 0 : (Game.QuestionIndex + (Game.IsAwaitingNext ? 1 : 0)) * 100 / Game.QuestionCount;
+
+    // Each level keeps the colour it had in the console version: green, blue, red.
+    private string ThemeClass => screen == Screen.Playing && Game.CurrentLevel is Level level
+        ? $"theme-{level.ToString().ToLowerInvariant()}"
+        : string.Empty;
+
+    private static string LevelDescription(Level level) => level switch
+    {
+        Level.Easy => "Multiple choice",
+        Level.Moderate => "Identification",
+        Level.Hard => "Word problems",
+        _ => string.Empty
+    };
+
+    private void StartGame()
+    {
+        game = new GameSession(nameText);
+        screen = Screen.Menu;
+    }
+
+    private void StartLevel(Level level)
+    {
+        Game.StartLevel(level);
+        ResetQuestionState();
+        screen = Screen.Playing;
+    }
+
+    private void SubmitTyped() => Submit(answerText);
+
+    private void Submit(string answer)
+    {
+        AnswerResult result = Game.SubmitAnswer(answer);
+        pickedAnswer = answer;
+        message = result.Message;
+        feedbackClass = result.Outcome switch
+        {
+            AnswerOutcome.Correct => "correct",
+            AnswerOutcome.Incorrect => "wrong",
+            _ => "invalid"
+        };
+        focusAfterRender = result.Outcome == AnswerOutcome.Invalid ? FocusTarget.Answer : FocusTarget.Next;
+    }
+
+    private void Next()
+    {
+        Level level = Game.CurrentLevel!.Value;
+        int answered = Game.QuestionIndex + 1;
+        int total = Game.QuestionCount;
+
+        if (Game.NextQuestion())
+        {
+            ResetQuestionState();
+        }
+        else
+        {
+            ShowSummary(level, answered, total, finished: true);
+        }
+    }
+
+    private void QuitLevel()
+    {
+        Level level = Game.CurrentLevel!.Value;
+        int answered = Game.QuestionIndex + (Game.IsAwaitingNext ? 1 : 0);
+        int total = Game.QuestionCount;
+
+        Game.QuitLevel();
+        ShowSummary(level, answered, total, finished: false);
+    }
+
+    private void ShowSummary(Level level, int answered, int total, bool finished)
+    {
+        summary = new LevelSummary(level, Game.LevelScore, answered, total, finished);
+        screen = Screen.LevelDone;
+        focusAfterRender = FocusTarget.Next;
+    }
+
+    private void BackToMenu() => screen = Screen.Menu;
+
+    private void ExitGame()
+    {
+        screen = Screen.Exit;
+        focusAfterRender = FocusTarget.Next;
+    }
+
+    private void PlayAgain()
+    {
+        game = new GameSession(Game.PlayerName);
+        screen = Screen.Menu;
+    }
+
+    private void ResetQuestionState()
+    {
+        answerText = string.Empty;
+        message = null;
+        feedbackClass = string.Empty;
+        focusAfterRender = Game.CurrentQuestion.Type == QuestionType.MultipleChoice ? FocusTarget.None : FocusTarget.Answer;
+    }
+
+    // After answering, the correct choice turns green and a wrong pick turns red.
+    private string ChoiceClass(Question question, string letter)
+    {
+        if (!Game.IsAwaitingNext)
+        {
+            return string.Empty;
+        }
+
+        if (question.IsCorrect(letter))
+        {
+            return "correct";
+        }
+
+        return feedbackClass == "wrong" && pickedAnswer == letter ? "wrong" : "dimmed";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        FocusTarget target = focusAfterRender;
+        focusAfterRender = FocusTarget.None;
+
+        try
+        {
+            switch (target)
+            {
+                case FocusTarget.Name:
+                    await nameInput.FocusAsync();
+                    break;
+                case FocusTarget.Answer:
+                    await answerInput.FocusAsync();
+                    break;
+                case FocusTarget.Next:
+                    await nextButton.FocusAsync();
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            // Focusing is only a convenience; ignore it if the element is not on screen.
+        }
+    }
+}

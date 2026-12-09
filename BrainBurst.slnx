@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BrainBurst.Console/BrainBurst.Console.csproj" />
+    <Project Path="src/BrainBurst.Core/BrainBurst.Core.csproj" />
+    <Project Path="src/BrainBurst.Web/BrainBurst.Web.csproj" />
+  </Folder>
+</Solution>
