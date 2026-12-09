@@ -31,16 +31,17 @@ public sealed class GameSession
     /// <summary>Total points from every level played so far.</summary>
     public int TotalScore { get; private set; }
 
-    public Level? CurrentLevel { get; private set; }
+    /// <summary>The set being played (a classic level or a review track), or null on the menu.</summary>
+    public QuizSet? CurrentSet { get; private set; }
 
-    public bool IsLevelActive => CurrentLevel is not null;
+    public bool IsLevelActive => CurrentSet is not null;
 
-    /// <summary>Zero-based position in the current level.</summary>
+    /// <summary>Zero-based position in the current set.</summary>
     public int QuestionIndex { get; private set; }
 
     public int QuestionCount => _questions.Count;
 
-    /// <summary>Points earned in the current level.</summary>
+    /// <summary>Points earned in the current set.</summary>
     public int LevelScore { get; private set; }
 
     /// <summary>True after the current question has been answered and before <see cref="NextQuestion"/> is called.</summary>
@@ -54,11 +55,16 @@ public sealed class GameSession
     /// <summary>True when the last question of the level has been answered.</summary>
     public bool IsLastQuestion => QuestionIndex == _questions.Count - 1;
 
-    public void StartLevel(Level level)
+    public void StartLevel(Level level) => Start(QuestionBank.Classic(level));
+
+    public void Start(QuizSet set)
     {
-        // Same idea as the original: show every question of the level in a random order.
-        _questions = QuestionBank.For(level).OrderBy(_ => _random.Next()).ToArray();
-        CurrentLevel = level;
+        // Same idea as the original: show every question of the set in a random order.
+        _questions = set.Questions
+            .OrderBy(_ => _random.Next())
+            .Select(q => set.ShuffleChoices ? q.WithShuffledChoices(_random) : q)
+            .ToArray();
+        CurrentSet = set;
         QuestionIndex = 0;
         LevelScore = 0;
         IsAwaitingNext = false;
@@ -91,7 +97,7 @@ public sealed class GameSession
 
         if (question.Type == QuestionType.MultipleChoice && !IsChoiceAnswer(question, answer))
         {
-            return new AnswerResult(AnswerOutcome.Invalid, "Invalid input. Please choose a, b or c.", question.DisplayAnswer);
+            return new AnswerResult(AnswerOutcome.Invalid, $"Invalid input. Please choose {ChoiceLetters(question)}.", question.DisplayAnswer);
         }
 
         AnswerResult result = question.IsCorrect(answer)
@@ -137,10 +143,16 @@ public sealed class GameSession
     private void EndLevel()
     {
         TotalScore += LevelScore;
-        CurrentLevel = null;
+        CurrentSet = null;
         IsAwaitingNext = false;
         LastResult = null;
         _questions = [];
+    }
+
+    private static string ChoiceLetters(Question question)
+    {
+        var letters = Enumerable.Range(0, question.Choices.Count).Select(i => ((char)('a' + i)).ToString()).ToArray();
+        return letters.Length < 2 ? string.Join("", letters) : string.Join(", ", letters[..^1]) + " or " + letters[^1];
     }
 
     private static bool IsChoiceAnswer(Question question, string answer)
