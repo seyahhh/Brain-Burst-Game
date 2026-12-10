@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "curl -sSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --channel 10.0 --install-dir ./.dotnet",
+  "buildCommand": "DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 ./.dotnet/dotnet publish src/BrainBurst.Web -c Release -o publish",
+  "outputDirectory": "publish/wwwroot"
+}
